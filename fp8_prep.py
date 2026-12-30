@@ -55,8 +55,42 @@ def patch_fp8():
 
 
 @app.local_entrypoint()
-def main():
-    print(patch_fp8.remote())
+def main(cmd: str = "patch", repo: str = ""):
+    if cmd == "patch":
+        print(patch_fp8.remote())
+    elif cmd == "upload":
+        print(upload_fp8.remote(repo))
+    else:
+        raise SystemExit(f"unknown cmd {cmd!r}")
+
+
+@app.function(image=image, cpu=16, memory=65536, volumes={"/mnt/models": vol},
+              secrets=[modal.Secret.from_name("hf-token")], timeout=4 * 3600, retries=0, name="upload_fp8")
+def upload_fp8(repo_id: str):
+    from huggingface_hub import HfApi
+
+    api = HfApi(token=os.environ["HF_TOKEN"])
+    api.create_repo(repo_id, repo_type="model", private=False, exist_ok=True)
+    info = api.upload_folder(folder_path="/mnt/models/fp8-ckpt", repo_id=repo_id, repo_type="model",
+                             commit_message="FP8 checkpoint of OBLITERATUS/Qwen4-35B-A3B-OBLITERATED")
+    card = ("# Qwen4-35B-A3B-OBLITERATED (FP8)\n\n"
+            "FP8 (block 128x128, weight_scale_inv) re-export of "
+            "[OBLITERATUS/Qwen4-35B-A3B-OBLITERATED](https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED) "
+            "for Modal Dedicated Endpoints (SGLang FP8 recipe). Linear/expert weights FP8; "
+            "`linear_attn.in_proj_a/in_proj_b` and embed/lm_head/vision/MTP kept BF16; n-gram table FP8 global scale.\n\n"
+            "Recreate the endpoint:\n"
+            "```bash\nmodal endpoint create --name qwen4-obl --model Qwen/Qwen4-35B-A3B \\\n"
+            "  --custom-hf-repo <this-repo> --min-containers 0 --max-containers 1 --scaledown-window 120\n```\n\n"
+            "License: Apache-2.0 (inherited from source). Converted with convert_fp8.py; "
+            "code + relaunch guide: https://github.com/KotalaKishanReddy/qwen4-obliterated-modal\n")
+    with open("/tmp/MODEL_CARD.md", "w") as f:
+        f.write(card)
+    api.upload_file(path_or_fileobj="/tmp/MODEL_CARD.md", path_in_repo="README.md",
+                    repo_id=repo_id, repo_type="model", commit_message="Model card")
+    return {"repo": repo_id, "commit": str(getattr(info, "oid", info))[:40]}
+
+
+@app.function(image=image, cpu=4, memory=8192, volumes={"/mnt/models": vol}, timeout=600, name="scan_fp8")
 
 
 @app.function(image=image, cpu=4, memory=8192, volumes={"/mnt/models": vol}, timeout=600, name="scan_fp8")
