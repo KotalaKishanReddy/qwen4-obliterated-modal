@@ -16,7 +16,7 @@ modal workspace proxy-tokens allow <wk-id> main
 # 2. Create endpoint from the HF checkpoint (scale-to-zero, max 1 container)
 modal endpoint create --name qwen4-obl \
   --model Qwen/Qwen4-35B-A3B \
-  --custom-hf-repo <HF_OWNER>/Qwen4-35B-A3B-OBLITERATED-FP8 \
+  --custom-hf-repo KotalaKishanReddy/Qwen4-35B-A3B-OBLITERATED-FP8 \
   --min-containers 0 --max-containers 1 --scaledown-window 120
 
 # 3. Wait for provisioning, then get URL + test

@@ -54,16 +54,6 @@ def patch_fp8():
     return {"status": "patched"}
 
 
-@app.local_entrypoint()
-def main(cmd: str = "patch", repo: str = ""):
-    if cmd == "patch":
-        print(patch_fp8.remote())
-    elif cmd == "upload":
-        print(upload_fp8.remote(repo))
-    else:
-        raise SystemExit(f"unknown cmd {cmd!r}")
-
-
 @app.function(image=image, cpu=16, memory=65536, volumes={"/mnt/models": vol},
               secrets=[modal.Secret.from_name("hf-token")], timeout=4 * 3600, retries=0, name="upload_fp8")
 def upload_fp8(repo_id: str):
@@ -91,9 +81,6 @@ def upload_fp8(repo_id: str):
 
 
 @app.function(image=image, cpu=4, memory=8192, volumes={"/mnt/models": vol}, timeout=600, name="scan_fp8")
-
-
-@app.function(image=image, cpu=4, memory=8192, volumes={"/mnt/models": vol}, timeout=600, name="scan_fp8")
 def scan_fp8():
     from safetensors import safe_open
 
@@ -110,3 +97,13 @@ def scan_fp8():
                     if len(s) == 2 and (s[0] % 128 or s[1] % 128):
                         bad.append((k, s, f))
     return {"bad_count": len(bad), "bad": bad[:40]}
+
+
+@app.local_entrypoint()
+def main(cmd: str = "patch", repo: str = ""):
+    if cmd == "patch":
+        print(patch_fp8.remote())
+    elif cmd == "upload":
+        print(upload_fp8.remote(repo))
+    else:
+        raise SystemExit(f"unknown cmd {cmd!r}")
